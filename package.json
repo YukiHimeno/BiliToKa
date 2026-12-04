@@ -1,0 +1,26 @@
+{
+  "name": "bili-recommendation-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "mygo dev",
+    "dev:web": "vite --host 127.0.0.1",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "build:web": "npm run build:wasm && tsc -b && vite build",
+    "build": "mygo build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "mygo-cli": "^0.11.1",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "wabt": "^1.0.37"
+  },
+  "dependencies": {
+    "@material/material-color-utilities": "^0.4.0",
+    "mygo-runtime": "^0.11.1",
+    "qrcode": "^1.5.4"
+  }
+}

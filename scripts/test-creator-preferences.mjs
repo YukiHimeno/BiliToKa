@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { loadCreatorPreferences, blockCreator, unblockCreator, isBlockedCreator, creatorPenalty } from '../src/creator-preferences.ts';
+const store = new Map();
+globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+const state = loadCreatorPreferences();
+const blocked = { creatorId: 1, creator: 'A', title: '动画作画教程', tags: ['动画制作'], category: '动画', followed: false };
+const similar = { ...blocked, creatorId: 2, creator: 'B' };
+blockCreator(state, blocked);
+assert.ok(isBlockedCreator(state, 1));
+assert.ok(creatorPenalty(state, similar, new Set()) > 0);
+assert.equal(creatorPenalty(state, similar, new Set([2])), 0);
+assert.ok(creatorPenalty(state, { ...similar, followed: true }, new Set()) > 0, 'only the authenticated follow list grants an exception');
+assert.ok(isBlockedCreator(loadCreatorPreferences(), 1));
+unblockCreator(state, 1);
+assert.ok(!isBlockedCreator(state, 1));
+assert.equal(creatorPenalty(state, similar, new Set()), 0);
+console.log('Local creator block, similarity and follow exception passed.');

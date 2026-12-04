@@ -1,0 +1,126 @@
+/* Rounded layout, adapted from BewlyBewly's 12px surfaces and frosted layers.
+   Scope all rules to the selected layout; colors follow the existing HCT scheme. */
+html[data-mode="two"] {
+  --rounded-fill: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  --rounded-hover: color-mix(in srgb, var(--ink) 9%, transparent);
+  --rounded-border: color-mix(in srgb, var(--ink) 13%, transparent);
+  --rounded-shadow: 0 4px 6px -1px rgb(0 0 0 / .08), 0 2px 4px -2px rgb(0 0 0 / .04);
+  --rounded-elevated-shadow: 0 20px 40px -12px rgb(0 0 0 / .2);
+}
+html[data-mode="two"][data-appearance="dark"] {
+  --rounded-shadow: 0 4px 6px -1px rgb(0 0 0 / .22), 0 2px 4px -2px rgb(0 0 0 / .16);
+  --rounded-elevated-shadow: 0 20px 40px -12px rgb(0 0 0 / .5);
+}
+html[data-mode="two"] .shell {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
+  background: var(--surface);
+}
+html[data-mode="two"] .topbar {
+  height: 64px;
+  border-color: var(--rounded-border);
+  background: color-mix(in srgb, var(--surface-raised) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--rounded-shadow);
+}
+html[data-mode="two"] .topbar-inner { max-width: 1480px; gap: 26px; }
+html[data-mode="two"] .brand { font-size: 16px; letter-spacing: 0; }
+html[data-mode="two"] .topbar nav { align-items: center; gap: 4px; }
+html[data-mode="two"] .topbar nav button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+html[data-mode="two"] .topbar nav button:hover { background: var(--rounded-hover); }
+html[data-mode="two"] .topbar nav button.active { background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 12px; }
+html[data-mode="two"] .icon-button { border-radius: 50%; transition: background .2s, color .2s; }
+html[data-mode="two"] .icon-button:hover { background: var(--rounded-hover); }
+html[data-mode="two"] .page-layout { padding-top: 28px; }
+html[data-mode="two"] .hero {
+  padding: 42px 28px;
+  border: 1px solid var(--rounded-border);
+  border-radius: 12px;
+  background: linear-gradient(130deg, color-mix(in srgb, var(--accent) 11%, var(--surface-raised)), var(--surface-raised) 70%);
+  box-shadow: var(--rounded-shadow);
+}
+html[data-mode="two"] .hero h1 { font-size: clamp(25px, 2.5vw, 34px); }
+html[data-mode="two"] .hero .button { margin-top: 18px; }
+html[data-mode="two"] .eyebrow { letter-spacing: .06em; }
+html[data-mode="two"] .button,
+html[data-mode="two"] .layout-toggle,
+html[data-mode="two"] .search {
+  border-radius: 12px;
+  border-color: var(--rounded-border);
+}
+html[data-mode="two"] .button { min-height: 38px; transition: background .2s, color .2s, transform .2s; }
+html[data-mode="two"] .button.outline { background: var(--rounded-fill); }
+html[data-mode="two"] .button.outline:hover { background: var(--rounded-hover); }
+html[data-mode="two"] .button:active { transform: scale(.97); }
+html[data-mode="two"] .button.primary { border-color: var(--accent); }
+html[data-mode="two"] .search { background: var(--rounded-fill); }
+html[data-mode="two"] .video-grid { gap: 28px 20px; }
+html[data-mode="two"] .video-card {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  transition: background .2s, box-shadow .2s;
+}
+html[data-mode="two"] .video-card:hover,
+html[data-mode="two"] .video-card:focus-within {
+  background: var(--rounded-hover);
+  box-shadow: 0 0 0 8px var(--rounded-hover);
+}
+html[data-mode="two"] .cover { border: 0; border-radius: 12px; }
+html[data-mode="two"] .cover small { border-radius: 6px; padding: 4px 7px; }
+html[data-mode="two"] .video-info { padding: 10px 2px 4px; }
+html[data-mode="two"] .video-title { font-size: 14px; font-weight: 600; line-height: 1.5; }
+html[data-mode="two"] .video-details { margin-top: 6px; font-size: 12px; }
+html[data-mode="two"] .video-bottom { border-color: var(--rounded-border); }
+html[data-mode="two"] .quiet-button { border-radius: 6px; }
+html[data-mode="two"] .quiet-button:hover { background: var(--rounded-hover); }
+html[data-mode="two"] .empty {
+  border: 1px solid var(--rounded-border);
+  border-radius: 12px;
+  background: var(--rounded-fill);
+  box-shadow: var(--rounded-shadow);
+}
+html[data-mode="two"] #load-more { box-shadow: none; }
+html[data-mode="two"] .overlay {
+  background: rgb(0 0 0 / .35);
+  -webkit-backdrop-filter: blur(4px);
+}
+html[data-mode="two"] .dialog {
+  border: 1px solid var(--rounded-border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--rounded-elevated-shadow);
+}
+html[data-mode="two"] .dialog-head { background: transparent; border-color: var(--rounded-border); }
+html[data-mode="two"] .dialog-footer,
+html[data-mode="two"] .survey-section,
+html[data-mode="two"] .interest-group { border-color: var(--rounded-border); }
+html[data-mode="two"] .topic,
+html[data-mode="two"] .palette-grid button,
+html[data-mode="two"] .survey textarea,
+html[data-mode="two"] .select-row select,
+html[data-mode="two"] #tiny-key,
+html[data-mode="two"] .login-qr { border-color: var(--rounded-border); border-radius: 12px; }
+html[data-mode="two"] .topic:hover,
+html[data-mode="two"] .palette-grid button:hover { background: var(--rounded-hover); }
+html[data-mode="two"] .topic.checked,
+html[data-mode="two"] .palette-grid button.active { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); }
+html[data-mode="two"] .segmented { padding: 4px; gap: 4px; border: 0; border-radius: 12px; background: var(--rounded-hover); }
+html[data-mode="two"] .segmented button { border: 0; border-radius: 8px; }
+html[data-mode="two"] .segmented button:not(.active):hover { background: var(--rounded-hover); }
+html[data-mode="two"] .dialog .button { border-radius: 12px; }
+html[data-mode="two"] .toast,
+html[data-mode="two"] .blacklist-menu { border-radius: 12px; box-shadow: var(--rounded-elevated-shadow); }
+@media (max-width: 600px) {
+  html[data-mode="two"] .topbar-inner { gap: 6px; }
+  html[data-mode="two"] .topbar nav button { padding: 0 7px; font-size: 11px; }
+  html[data-mode="two"] .page-layout { padding-top: 18px; }
+  html[data-mode="two"] .hero { padding: 30px 16px; }
+  html[data-mode="two"] .video-grid { gap: 20px 12px; }
+  html[data-mode="two"] .video-title { font-size: 12px; }
+}

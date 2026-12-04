@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { getFeedback, getModel, normalizebilibiliResponse, scoreNeural, trainNeural, diversifyWithWasm } from '../src/recommender.ts';
+
+const store = new Map();
+globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+const item = (id, mid, title) => ({ aid: id, bvid: `BV${String(id).padStart(10, '0')}`, title, duration: 360, pubdate: Math.floor(Date.now() / 1000), pic: 'https://i0.hdslb.com/test.jpg', owner: { mid, name: '测试创作者' }, stat: { view: 5000, like: 100, danmaku: 10 }, rcmd_reason: { content: '搜索 · 动画' } });
+const result = normalizebilibiliResponse({ videos: [item(1, 1, '动画测试一'), item(1, 1, '重复'), item(2, 1, '动画测试二'), item(3, 2, '动画测试三')] });
+assert.equal(result.videos.length, 3, 'duplicate candidates should be removed');
+assert.equal(result.videos[0].cover, 'https://i0.hdslb.com/test.jpg');
+const metadata = normalizebilibiliResponse({ videos: [{ ...item(4, 4, '测试'), tname: '知识', tags: ['作画', '作画', 42, '  动画  '] }] }).videos[0];
+assert.equal(metadata.category, '知识');
+assert.deepEqual(metadata.tags, ['作画', '动画']);
+const feedback = getFeedback();
+const before = getModel();
+const video = { ...result.videos[0], interestMatch: 1 };
+const prediction = scoreNeural(video, feedback, before);
+const after = trainNeural(video, 1, feedback, before);
+assert.ok(scoreNeural(video, feedback, after) > prediction, 'positive feedback must increase score for that sample');
+const binary = await readFile(new URL('../public/feed-ranker.wasm', import.meta.url));
+const wasm = await WebAssembly.instantiate(binary);
+const ranked = diversifyWithWasm(result.videos, feedback, after, wasm.instance.exports.score, { novelty: .14, freshness: .12, diversity: .2 });
+assert.equal(ranked.length, 3);
+assert.equal(new Set(ranked.map(v => v.id)).size, 3);
+console.log('Candidate normalization, neural update and WASM reranking passed.');
