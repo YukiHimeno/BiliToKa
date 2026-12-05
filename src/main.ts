@@ -191,10 +191,15 @@ function rankedVideos(): Video[] {
   const newcomers = items.filter(v => !known.has(v.id));
   if (newcomers.length) {
     const ranker: Ranker = wasm ?? ((r, n, f, d, wn, wf, wd) => r + n * wn + f * wf + d * wd);
-    const random = newcomers.find(v => v.reason.startsWith('随机探索'));
-    const ranked = diversifyWithWasm(newcomers.filter(v => v !== random), feedback, model, ranker, weights);
-    if (random && !showSaved) ranked.splice(Math.min(7, ranked.length), 0, random);
-    else if (random) ranked.push(random);
+    const visible = (v: Video) => matchesFeedPreferences(v, exclude, feedback.hidden, isBlockedCreator(creatorPreferences, v.creatorId), profile.length, query);
+    const visibleNew = newcomers.filter(visible);
+    const previous = order.map(id => byId.get(id)!).filter(visible).slice(-4);
+    const random = visibleNew.find(v => v.reason.startsWith('随机探索'));
+    const options = { interests: selectedTerms(), previous, ...(!showSaved && random ? { random } : {}) };
+    const ranked = diversifyWithWasm(visibleNew.filter(v => v !== random), feedback, model, ranker, weights, options);
+    if (random && showSaved) ranked.push(random);
+    const hiddenNew = newcomers.filter(v => !visible(v));
+    ranked.push(...diversifyWithWasm(hiddenNew, feedback, model, ranker, weights, { interests: options.interests, previous: [...previous, ...ranked].slice(-4) }));
     for (const video of ranked) if (!known.has(video.id)) { order.push(video.id); known.add(video.id); }
   }
   if (showSaved) savedOrder = order; else feedOrder = order;

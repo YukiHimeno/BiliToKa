@@ -1,3 +1,5 @@
+import { contentTerms, matchedInterests } from './behavior.ts';
+
 export type Video = {
   id: string;
   aid: number;
@@ -177,26 +179,46 @@ export function trainNeural(video: Video, label: 0 | 1, feedback: Feedback, mode
   return next;
 }
 
-export function diversifyWithWasm(items: Video[], feedback: Feedback, model: MLP, ranker: Ranker, weights: RankWeights): Video[] {
+type DiversityOptions = { interests?: string[]; previous?: Video[]; random?: Video };
+const commonTitleWords = new Set(['视频', '一个', '这个', '我们', '你们', '他们', '什么', '怎么', '真的', '今天', '为什么', '可以', '如何', '分享', '最新', '测试', '合集']);
+
+export function diversifyWithWasm(items: Video[], feedback: Feedback, model: MLP, ranker: Ranker, weights: RankWeights, options: DiversityOptions = {}): Video[] {
+  const features = (video: Video) => {
+    const terms = contentTerms(video);
+    return {
+      interests: new Set(matchedInterests(video, options.interests ?? []).map(term => term.trim().toLocaleLowerCase())),
+      tags: new Set(terms.filter(term => term.startsWith('tag:'))),
+      title: new Set(terms.filter(term => term.startsWith('title:') && !commonTitleWords.has(term.slice(6)) && !/^\d+$/.test(term.slice(6)))),
+    };
+  };
+  const overlap = (a: Set<string>, b: Set<string>) => [...a].some(term => b.has(term));
   const scored = items.map(video => {
     const relevance = scoreNeural(video, feedback, model);
     const novelty = video.novelty;
     const freshness = video.freshness;
     const diversity = feedback.likedCreators[String(video.creatorId)] || !video.followed ? .76 : .24;
-    return { video, relevance, novelty, freshness, diversity, score: ranker(relevance, novelty, freshness, diversity, weights.novelty, weights.freshness, weights.diversity) + (video.interestMatch ?? 0) * .45 + ((video.wideDeepScore ?? .5) - .5) * 1.2 - (video.creatorPenalty ?? 0) - (video.tagPenalty ?? 0) };
+    return { video, features: features(video), score: ranker(relevance, novelty, freshness, diversity, weights.novelty, weights.freshness, weights.diversity) + (video.interestMatch ?? 0) * .45 + ((video.wideDeepScore ?? .5) - .5) * 1.2 - (video.creatorPenalty ?? 0) - (video.tagPenalty ?? 0) };
   });
   const result: Video[] = [];
   const selected: typeof scored = [];
+  const recent = (options.previous ?? []).slice(-4).map(features);
+  const repeatPenalty = (item: typeof scored[number]) => Math.min(.42, recent.slice(-4).reverse().reduce((sum, other, index) => {
+    const similarity = overlap(item.features.interests, other.interests) ? .28 : overlap(item.features.tags, other.tags) ? .20 : overlap(item.features.title, other.title) ? .12 : 0;
+    return sum + similarity * [1, .55, .3, .15][index];
+  }, 0));
+  const add = (item: typeof scored[number]) => { result.push(item.video); selected.push(item); recent.push(item.features); };
   while (scored.length) {
+    if (options.random && result.length === 7) {
+      add({ video: options.random, features: features(options.random), score: 0 });
+    }
     scored.sort((a, b) => {
       const repeatA = a.video.creatorId ? selected.filter(item => item.video.creatorId === a.video.creatorId).length : 0;
       const repeatB = b.video.creatorId ? selected.filter(item => item.video.creatorId === b.video.creatorId).length : 0;
-      return (b.score - repeatB * .07) - (a.score - repeatA * .07);
+      return (b.score - repeatB * .07 - repeatPenalty(b)) - (a.score - repeatA * .07 - repeatPenalty(a));
     });
-    const next = scored.shift()!;
-    result.push(next.video);
-    selected.push(next);
+    add(scored.shift()!);
   }
+  if (options.random && result.length < 8) add({ video: options.random, features: features(options.random), score: 0 });
   return result;
 }
 
