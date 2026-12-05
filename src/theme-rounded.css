@@ -16,7 +16,7 @@ html[data-mode="two"] .shell {
   background: var(--surface);
 }
 html[data-mode="two"] .topbar {
-  height: 64px;
+  height: calc(64px + var(--safe-top));
   border-color: var(--rounded-border);
   background: color-mix(in srgb, var(--surface-raised) 72%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(180%);

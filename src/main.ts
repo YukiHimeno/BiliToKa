@@ -2,7 +2,7 @@ import './style.css';
 import './account.css';
 import './feed.css';
 import './theme-rounded.css';
-import { call } from 'mygo-runtime';
+import { call, isMyGo } from 'mygo-runtime';
 import QRCode from 'qrcode';
 import { Hct, SchemeContent, SchemeExpressive, SchemeFidelity, SchemeFruitSalad, SchemeMonochrome, SchemeNeutral, SchemeRainbow, SchemeTonalSpot, SchemeVibrant } from '@material/material-color-utilities';
 import { interestGroups, allInterestTopics } from './interests';
@@ -19,6 +19,8 @@ type Profile = { topics: string[]; custom: string; excluded: string; depth: stri
 type Discovery = { fetchedAt: string; terms: string[]; videos: unknown[]; warnings?: string[] };
 type Ranker = (a: number,b: number,c: number,d: number,e: number,f: number,g: number) => number;
 const app = document.querySelector<HTMLDivElement>('#app')!;
+// Android's MyGo host already lays the WebView inside system bars.
+if (isMyGo() && 'mygoAndroid' in window) document.documentElement.dataset.nativeInsets = 'true';
 const styleNames: [Style, string][] = [['tonalSpot','Tonal Spot'],['vibrant','Vibrant'],['content','Content'],['expressive','Expressive'],['rainbow','Rainbow'],['fruitSalad','Fruit Salad'],['monochrome','Monochrome'],['neutral','Neutral'],['fidelity','Fidelity']];
 const initialProfile: Profile = { topics: [], custom: '', excluded: '', depth: 'any', length: 'any', seed: [], completed: false, rotation: 0, round: 0, topicFeedback: {} };
 function read<T>(key: string, fallback: T): T { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) as T : fallback; } catch { return fallback; } }
@@ -297,6 +299,7 @@ function observeCards(): void {
 }
 function render(): void {
   const previousScroll = window.scrollY;
+  document.documentElement.classList.toggle('modal-open', surveyOpen || settingsOpen || accountOpen || dataConfirmation !== null);
   applyTheme(); app.innerHTML = shell() + (accountOpen ? accountPanel() : '') + (dataConfirmation ? `<div class="overlay"><section class="dialog settings" role="alertdialog" aria-modal="true" aria-label="确认数据操作"><div class="dialog-head"><h2>${dataConfirmation === 'restore' ? '还原本机数据？' : '清除本机数据？'}</h2></div><div class="survey-body"><p>${dataConfirmation === 'restore' ? '备份将替换当前的兴趣画像、反馈、模型、收藏、屏蔽名单、缓存和设置。' : '兴趣画像、反馈、模型、收藏、屏蔽名单、缓存和设置都将被清除。'}当前账号会退出，搜索密钥会从内存移除。</p><div class="inline-actions"><button class="button outline" data-action="cancel-data" ${dataBusy ? 'disabled' : ''}>取消</button><button class="button primary" data-action="confirm-data" ${dataBusy ? 'disabled' : ''}>${dataBusy ? '正在处理…' : '确认'}</button></div></div></section></div>` : '');
   const dataControls = `<section class="blocked-creators"><h3>数据管理</h3><p>导出包含本机兴趣、反馈、收藏、模型和设置；备份不包含登录 Cookie 或搜索密钥，请妥善保管。</p><div class="inline-actions"><button class="button outline" data-action="export-data" ${dataBusy ? 'disabled' : ''}>导出数据</button><button class="button outline" data-action="import-data" ${dataBusy ? 'disabled' : ''}>还原数据</button><button class="button outline" data-action="clear-data" ${dataBusy ? 'disabled' : ''}>清除数据</button></div></section>`;
   document.querySelector('.dialog[aria-label="显示设置"] .survey-body')?.insertAdjacentHTML('beforeend', dataControls);
