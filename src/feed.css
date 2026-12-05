@@ -2,6 +2,8 @@
 .video-details { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .video-title, .creator-name { user-select: text; -webkit-user-select: text; }
 .video-title { cursor: text; }
+.cover { -webkit-user-drag: element; -webkit-touch-callout: default; }
+.cover img { -webkit-user-drag: none; }
 .first-guide { padding: 20px 0; border-bottom: 1px solid var(--line); }
 .first-guide > h3 { margin: 0; font-size: 15px; }
 .first-guide p { color: var(--muted); font-size: 12px; line-height: 1.65; }

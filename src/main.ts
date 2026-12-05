@@ -189,7 +189,7 @@ function card(v: Video): string {
   const saved = read<string[]>('manyou-saved-v3', []).includes(v.id);
   const liked = feedback.liked.includes(v.id);
   const link = v.bvid ? `https://www.bilibili.com/video/${encodeURIComponent(v.bvid)}` : `https://www.bilibili.com/video/av${v.aid}`;
-  return `<article class="video-card" data-id="${esc(v.id)}"><a href="${link}" target="_blank" rel="noopener noreferrer" class="cover" data-action="open-video">${v.cover ? `<img src="${esc(v.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span>无封面</span>'}<small>${esc(v.duration)}</small></a><div class="video-info"><div class="video-title">${esc(v.title)}</div><div class="video-details"><span class="creator-name">${esc(v.creator)}</span> <span>·</span> ${esc(v.published)}</div><div class="video-details">${formatViews(v.views)} 播放 · ${formatViews(v.danmaku)} 弹幕</div><div class="video-bottom"><span></span><div><button data-action="like" aria-label="${liked ? '已喜欢' : '喜欢'}" ${liked ? 'disabled' : ''} class="icon-button ${liked ? 'selected' : ''}">${icon('heart')}</button><button data-action="save" aria-label="${saved ? '取消收藏' : '收藏'}" class="icon-button ${saved ? 'selected' : ''}">${icon('bookmark')}</button><button data-action="hide" class="quiet-button">踩 / 不感兴趣</button><button data-action="block-creator" class="quiet-button" aria-label="屏蔽 UP 主 ${esc(v.creator)}">屏蔽 UP</button></div></div></div></article>`;
+  return `<article class="video-card" data-id="${esc(v.id)}"><a href="${link}" target="_blank" rel="noopener noreferrer" class="cover" draggable="true" data-action="open-video">${v.cover ? `<img src="${esc(v.cover)}" alt="" draggable="false" loading="lazy" referrerpolicy="no-referrer">` : '<span>无封面</span>'}<small>${esc(v.duration)}</small></a><div class="video-info"><div class="video-title">${esc(v.title)}</div><div class="video-details"><span class="creator-name">${esc(v.creator)}</span> <span>·</span> ${esc(v.published)}</div><div class="video-details">${formatViews(v.views)} 播放 · ${formatViews(v.danmaku)} 弹幕</div><div class="video-bottom"><span></span><div><button data-action="like" aria-label="${liked ? '已喜欢' : '喜欢'}" ${liked ? 'disabled' : ''} class="icon-button ${liked ? 'selected' : ''}">${icon('heart')}</button><button data-action="save" aria-label="${saved ? '取消收藏' : '收藏'}" class="icon-button ${saved ? 'selected' : ''}">${icon('bookmark')}</button><button data-action="hide" class="quiet-button">踩 / 不感兴趣</button><button data-action="block-creator" class="quiet-button" aria-label="屏蔽 UP 主 ${esc(v.creator)}">屏蔽 UP</button></div></div></div></article>`;
 }
 function results(): string {
   const items = rankedVideos();
@@ -381,6 +381,15 @@ app.addEventListener('input', event => {
   if (el.id === 'search') { query = el.value; const target = document.querySelector('#results'); if (target) target.innerHTML = results(); observeCards(); }
   if (el.id === 'hue') { hue = Number(el.value); save('manyou-hue-v3', hue); applyTheme(); const label = document.querySelector('#hue-value'); if (label) label.textContent = `${hue}°`; document.querySelectorAll<HTMLElement>('[data-style]').forEach(button => { const dots = button.querySelector('.palette-dots'); if (dots) dots.innerHTML = paletteDots(button.dataset.style as Style); }); }
   if (el.dataset.weight) { weights[el.dataset.weight as keyof RankWeights] = Number(el.value); save('manyou-weights-v3', weights); const output = el.parentElement?.querySelector('output'); if (output) output.textContent = Number(el.value).toFixed(2); }
+});
+app.addEventListener('dragstart', event => {
+  const cover = (event.target as Element).closest<HTMLAnchorElement>('a.cover');
+  if (!cover || !event.dataTransfer) return;
+  event.dataTransfer.clearData();
+  event.dataTransfer.setData('text/uri-list', cover.href);
+  event.dataTransfer.setData('text/plain', cover.href);
+  event.dataTransfer.setData('text/html', `<a href="${esc(cover.href)}">${esc(cover.closest('.video-card')?.querySelector('.video-title')?.textContent || cover.href)}</a>`);
+  event.dataTransfer.effectAllowed = 'link';
 });
 let blacklistMenu: HTMLButtonElement | null = null;
 function closeBlacklistMenu(): void { blacklistMenu?.remove(); blacklistMenu = null; }
