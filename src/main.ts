@@ -6,9 +6,10 @@ import { call } from 'mygo-runtime';
 import QRCode from 'qrcode';
 import { Hct, SchemeContent, SchemeExpressive, SchemeFidelity, SchemeFruitSalad, SchemeMonochrome, SchemeNeutral, SchemeRainbow, SchemeTonalSpot, SchemeVibrant } from '@material/material-color-utilities';
 import { interestGroups, allInterestTopics } from './interests';
-import { loadBehavior, recordBehavior, interestPosterior, interestPriority, matchedInterests, contentTerms, contentPreference } from './behavior';
+import { loadBehavior, recordBehavior, interestPosterior, interestPriority, matchedInterests, contentTerms, contentPreference, tagTerms, tagDislikePenalty } from './behavior';
 import { loadCreatorPreferences, blockCreator, unblockCreator, isBlockedCreator, creatorPenalty } from './creator-preferences';
 import { matchesFeedPreferences } from './feed-filter';
+import { createBackup, parseBackup, replaceBackup, type Backup } from './data-backup';
 import encodedBlockedNames from './blocked-names.json';
 import { diversifyWithWasm, formatViews, getFeedback, getModel, normalizebilibiliResponse, saveFeedback, trainNeural, type Feedback, type RankWeights, type Video } from './recommender';
 
@@ -88,6 +89,9 @@ function importYouTube(raw: unknown): void {
 let surveyOpen = !profile.completed;
 let settingsOpen = false;
 let accountOpen = false;
+let dataBusy = false;
+let dataConfirmation: 'restore' | 'clear' | null = null;
+let pendingBackup: Backup | null = null;
 let accountName = '';
 let loginMessage = '';
 let qrImage = '';
@@ -138,6 +142,14 @@ function paletteDots(selected: Style): string {
   const scheme = makeScheme(selected);
   return [scheme.colors.primary(), scheme.colors.secondary(), scheme.colors.tertiary()].map(color => `<i style="background:#${(color.getArgb(scheme) & 0xffffff).toString(16).padStart(6, '0')}"></i>`).join('');
 }
+let nativeSurface = '';
+let nativeSurfaceQueue: Promise<void> = Promise.resolve();
+function syncNativeSurface(color: string, dark: boolean): void {
+  const key = `${color}:${dark}`;
+  if (key === nativeSurface) return;
+  nativeSurface = key;
+  nativeSurfaceQueue = nativeSurfaceQueue.catch(() => {}).then(() => call<void>('DiscoveryService.SetSurface', color, dark)).catch(() => { if (nativeSurface === key) nativeSurface = ''; });
+}
 function applyTheme(): void {
   const scheme = makeScheme(style);
   const colors = scheme.colors;
@@ -146,6 +158,7 @@ function applyTheme(): void {
   document.documentElement.dataset.appearance = isDark() ? 'dark' : 'light';
   document.documentElement.dataset.mode = theme;
   document.documentElement.style.colorScheme = isDark() ? 'dark' : 'light';
+  syncNativeSurface(document.documentElement.style.getPropertyValue('--surface'), isDark());
 }
 systemTheme.addEventListener('change', () => { if (appearance === 'system') { applyTheme(); render(); } });
 function icon(name: string): string {
@@ -169,7 +182,7 @@ function rankedVideos(): Video[] {
   const saved = read<string[]>('manyou-saved-v3', []);
   const source = showSaved ? read<Video[]>('manyou-saved-videos-v1', []) : videos;
   const items = source.filter(allowedVideo).filter(v => !showSaved || saved.includes(v.id))
-    .map(v => ({ ...v, interestMatch: computeInterest(v), wideDeepScore: wideDeepScores.get(v.bvid), creatorPenalty: creatorPenalty(creatorPreferences, v, followedCreatorIDs) }));
+    .map(v => ({ ...v, interestMatch: computeInterest(v), wideDeepScore: wideDeepScores.get(v.bvid), creatorPenalty: creatorPenalty(creatorPreferences, v, followedCreatorIDs), tagPenalty: tagDislikePenalty(behavior, v) }));
   const byId = new Map(items.map(v => [v.id, v]));
   const order = (showSaved ? savedOrder : feedOrder).filter(id => byId.has(id));
   const known = new Set(order);
@@ -284,7 +297,10 @@ function observeCards(): void {
 }
 function render(): void {
   const previousScroll = window.scrollY;
-  applyTheme(); app.innerHTML = shell() + (accountOpen ? accountPanel() : '');
+  applyTheme(); app.innerHTML = shell() + (accountOpen ? accountPanel() : '') + (dataConfirmation ? `<div class="overlay"><section class="dialog settings" role="alertdialog" aria-modal="true" aria-label="确认数据操作"><div class="dialog-head"><h2>${dataConfirmation === 'restore' ? '还原本机数据？' : '清除本机数据？'}</h2></div><div class="survey-body"><p>${dataConfirmation === 'restore' ? '备份将替换当前的兴趣画像、反馈、模型、收藏、屏蔽名单、缓存和设置。' : '兴趣画像、反馈、模型、收藏、屏蔽名单、缓存和设置都将被清除。'}当前账号会退出，搜索密钥会从内存移除。</p><div class="inline-actions"><button class="button outline" data-action="cancel-data" ${dataBusy ? 'disabled' : ''}>取消</button><button class="button primary" data-action="confirm-data" ${dataBusy ? 'disabled' : ''}>${dataBusy ? '正在处理…' : '确认'}</button></div></div></section></div>` : '');
+  const dataControls = `<section class="blocked-creators"><h3>数据管理</h3><p>导出包含本机兴趣、反馈、收藏、模型和设置；备份不包含登录 Cookie 或搜索密钥，请妥善保管。</p><div class="inline-actions"><button class="button outline" data-action="export-data" ${dataBusy ? 'disabled' : ''}>导出数据</button><button class="button outline" data-action="import-data" ${dataBusy ? 'disabled' : ''}>还原数据</button><button class="button outline" data-action="clear-data" ${dataBusy ? 'disabled' : ''}>清除数据</button></div></section>`;
+  document.querySelector('.dialog[aria-label="显示设置"] .survey-body')?.insertAdjacentHTML('beforeend', dataControls);
+  if (!profile.completed) document.querySelector('.dialog[aria-label="兴趣调研"] .survey-body')?.insertAdjacentHTML('afterbegin', dataControls);
   document.querySelector('.topbar-actions')?.insertAdjacentHTML('afterbegin', `<button class="layout-toggle" data-action="account">${accountName ? '账号' : '登录'}</button>`);
   document.querySelector('.dialog[aria-label="显示设置"] .survey-body')?.insertAdjacentHTML('beforeend', `<section class="blocked-creators"><h3>选词黑名单</h3><p>从视频标题或 UP 主名称中选择的文字保存在本机。</p>${selectedBlacklist.length ? selectedBlacklist.map((term, index) => `<div class="blocked-creator"><span>${esc(term)}</span><button class="quiet-button" data-action="remove-blacklist-term" data-index="${index}">移除</button></div>`).join('') : '<p>暂无选词黑名单。</p>'}</section>`);
   document.querySelector('.dialog[aria-label="账号与搜索"] .survey-body')?.insertAdjacentHTML('beforeend', `<section class="blocked-creators"><h3>已屏蔽的 UP 主</h3><p>屏蔽名单保存在本机，相似内容会在新推荐中适当降权。</p>${creatorPreferences.blocked.length ? creatorPreferences.blocked.map(creator => `<div class="blocked-creator"><span>${esc(creator.name)} · ${creator.id}</span><button class="quiet-button" data-action="unblock-creator" data-creator-id="${creator.id}">解除屏蔽</button></div>`).join('') : '<p>暂无屏蔽的 UP 主。</p>'}</section>`);
@@ -360,7 +376,7 @@ async function discover(append = false): Promise<void> {
 }
 function feedbackFor(video: Video, type: 'like'|'hide'): void {
   if ((type === 'like' && feedback.liked.includes(video.id)) || (type === 'hide' && feedback.hidden.includes(video.id))) return;
-  const terms = impressionSnapshots.get(video.id)?.terms ?? [...matchedInterests(video, selectedTerms()), ...contentTerms(video)];
+  const terms = [...new Set([...(impressionSnapshots.get(video.id)?.terms ?? [...matchedInterests(video, selectedTerms()), ...contentTerms(video)]), ...tagTerms(video.tags ?? [])])];
   const matched = impressionSnapshots.get(video.id)?.video ?? { ...video, interestMatch: computeInterest(video) };
   const label = type === 'like' ? 1 : 0;
   // Train with features from before applying this vote, to avoid label leakage.
@@ -369,6 +385,12 @@ function feedbackFor(video: Video, type: 'like'|'hide'): void {
   if (label) { feedback.liked.push(video.id); if (video.creatorId) feedback.likedCreators[String(video.creatorId)] = (feedback.likedCreators[String(video.creatorId)] || 0) + 1; }
   else { feedback.hidden.push(video.id); if (video.creatorId) feedback.dislikedCreators[String(video.creatorId)] = (feedback.dislikedCreators[String(video.creatorId)] || 0) + .5; }
   saveFeedback(feedback); render();
+  if (type === 'hide' && !(video.tags?.length) && /^BV[0-9A-Za-z]{10}$/.test(video.bvid)) {
+    void call<string[]>('DiscoveryService.VideoTags', video.bvid).then(tags => {
+      if (!Array.isArray(tags) || !tags.length) { notify('未能获取该视频的 B 站标签，已记录其他不感兴趣反馈'); return; }
+      recordBehavior(behavior, tagTerms(tags.filter((tag): tag is string => typeof tag === 'string')), 'dislike');
+    }).catch(() => notify('未能获取该视频的 B 站标签，已记录其他不感兴趣反馈'));
+  }
 }
 app.addEventListener('change', event => {
   const el = event.target as HTMLInputElement;
@@ -392,29 +414,96 @@ app.addEventListener('dragstart', event => {
   event.dataTransfer.effectAllowed = 'link';
 });
 let blacklistMenu: HTMLButtonElement | null = null;
-function closeBlacklistMenu(): void { blacklistMenu?.remove(); blacklistMenu = null; }
-app.addEventListener('contextmenu', event => {
-  closeBlacklistMenu();
-  const field = (event.target as Element).closest('.video-title, .creator-name');
+let selectedBlacklistTerm = '';
+let blacklistMenuPressed = false;
+let lastSelectionWasTouch = false;
+function closeBlacklistMenu(): void { blacklistMenu?.remove(); blacklistMenu = null; selectedBlacklistTerm = ''; }
+function blacklistSelection(): { term: string; range: Range; field: Element } | null {
   const selection = window.getSelection();
-  if (!field || !selection || selection.isCollapsed || !selection.anchorNode || !selection.focusNode || !field.contains(selection.anchorNode) || !field.contains(selection.focusNode)) return;
+  if (!selection || selection.isCollapsed || !selection.rangeCount || !selection.anchorNode || !selection.focusNode) return null;
+  const node = selection.anchorNode instanceof Element ? selection.anchorNode : selection.anchorNode.parentElement;
+  const field = node?.closest('.video-title, .creator-name');
   const term = selection.toString().trim();
-  if (!term) return;
-  event.preventDefault();
-  const button = document.createElement('button');
-  button.className = 'blacklist-menu'; button.type = 'button'; button.textContent = `将“${term}”加入黑名单`;
-  document.body.append(button);
-  button.style.left = `${Math.max(8, Math.min(event.clientX, innerWidth - button.offsetWidth - 8))}px`;
-  button.style.top = `${Math.max(8, Math.min(event.clientY, innerHeight - button.offsetHeight - 8))}px`;
-  blacklistMenu = button;
-  button.addEventListener('click', () => {
-    if (!selectedBlacklist.some(s => s.toLocaleLowerCase() === term.toLocaleLowerCase())) selectedBlacklist.push(term);
-    save('bilitoka-selected-blacklist-v1', selectedBlacklist); closeBlacklistMenu(); selection.removeAllRanges(); render(); notify(`已屏蔽：${term}`);
-  }, { once: true });
-  button.focus();
+  if (!field || !app.contains(field) || !field.contains(selection.focusNode) || !term) return null;
+  return { term, range: selection.getRangeAt(0), field };
+}
+function updateBlacklistMenu(point?: { x: number; y: number }): boolean {
+  const selected = blacklistSelection();
+  if (!selected) { if (!blacklistMenuPressed) closeBlacklistMenu(); return false; }
+  selectedBlacklistTerm = selected.term;
+  if (!blacklistMenu) {
+    const button = document.createElement('button');
+    button.className = 'blacklist-menu'; button.type = 'button';
+    button.addEventListener('pointerdown', event => { blacklistMenuPressed = true; if (event.pointerType === 'mouse') event.preventDefault(); });
+    button.addEventListener('pointercancel', () => { blacklistMenuPressed = false; closeBlacklistMenu(); });
+    button.addEventListener('click', () => {
+      const term = selectedBlacklistTerm;
+      blacklistMenuPressed = false;
+      if (!term) return;
+      if (!selectedBlacklist.some(s => s.toLocaleLowerCase() === term.toLocaleLowerCase())) selectedBlacklist.push(term);
+      save('bilitoka-selected-blacklist-v1', selectedBlacklist); closeBlacklistMenu(); window.getSelection()?.removeAllRanges(); render(); notify(`已屏蔽：${term}`);
+    });
+    document.body.append(button);
+    blacklistMenu = button;
+  }
+  blacklistMenu.textContent = `将“${selected.term}”加入黑名单`;
+  const rect = selected.range.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const rootStyle = getComputedStyle(document.documentElement);
+  const inset = (side: string) => Number.parseFloat(rootStyle.getPropertyValue(`--safe-${side}`)) || 0;
+  const left = (viewport?.offsetLeft ?? 0) + inset('left') + 8;
+  const top = (viewport?.offsetTop ?? 0) + inset('top') + 8;
+  const right = (viewport?.offsetLeft ?? 0) + (viewport?.width ?? innerWidth) - inset('right') - 8;
+  const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) - inset('bottom') - 8;
+  const x = point?.x ?? rect.left + rect.width / 2 - blacklistMenu.offsetWidth / 2;
+  const y = point?.y ?? (rect.top >= top + blacklistMenu.offsetHeight + 20 ? rect.top - blacklistMenu.offsetHeight - 20 : rect.bottom + 28);
+  blacklistMenu.style.left = `${Math.max(left, Math.min(x, right - blacklistMenu.offsetWidth))}px`;
+  blacklistMenu.style.top = `${Math.max(top, Math.min(y, bottom - blacklistMenu.offsetHeight))}px`;
+  return true;
+}
+app.addEventListener('contextmenu', event => {
+  const field = (event.target as Element).closest('.video-title, .creator-name');
+  if (field && field === blacklistSelection()?.field && updateBlacklistMenu(lastSelectionWasTouch ? undefined : { x: event.clientX, y: event.clientY })) event.preventDefault();
 });
-document.addEventListener('pointerdown', event => { if (blacklistMenu && event.target !== blacklistMenu) closeBlacklistMenu(); });
+document.addEventListener('selectionchange', () => {
+  if (blacklistMenu || lastSelectionWasTouch || window.matchMedia('(any-pointer: coarse)').matches) updateBlacklistMenu();
+});
+window.addEventListener('scroll', () => { if (blacklistMenu) updateBlacklistMenu(); }, { passive: true });
+window.visualViewport?.addEventListener('resize', () => { if (blacklistMenu) updateBlacklistMenu(); });
+document.addEventListener('pointerdown', event => {
+  if (event.target === blacklistMenu) return;
+  lastSelectionWasTouch = event.pointerType === 'touch';
+  blacklistMenuPressed = false;
+  if (blacklistMenu) closeBlacklistMenu();
+});
+document.addEventListener('pointerup', () => { if (blacklistMenuPressed) setTimeout(() => { blacklistMenuPressed = false; }, 500); });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeBlacklistMenu(); });
+async function manageData(action: 'export-data' | 'import-data' | 'confirm-data'): Promise<void> {
+  if (dataBusy) return;
+  if (isLoading || wideDeepBusy || hotSearchBusy) { notify('请等待当前搜索或训练完成后再管理数据'); return; }
+  dataBusy = true; render();
+  try {
+    if (action === 'export-data') {
+      const saved = await call<boolean>('DiscoveryService.ExportData', JSON.stringify(createBackup(localStorage), null, 2));
+      if (saved) notify('数据已导出');
+    } else if (action === 'import-data') {
+      const text = await call<string>('DiscoveryService.ImportData');
+      if (text) { pendingBackup = parseBackup(text); dataConfirmation = 'restore'; }
+    } else {
+      loginGeneration++; followedIDsGeneration++; clearTimeout(loginTimer);
+      await call('AccountService.Logout');
+      accountName = ''; followedNames = []; followedCreatorIDs.clear(); qrImage = ''; loginMessage = '';
+      await call('DiscoveryService.SetSearchKey', '');
+      tinyfishEnabled = false;
+      replaceBackup(localStorage, dataConfirmation === 'restore' ? pendingBackup : null);
+      window.location.reload();
+      return;
+    }
+  } catch (error) {
+    notify(`数据操作失败：${error instanceof Error ? error.message : String(error)}`);
+  } finally { dataBusy = false; render(); }
+}
+
 app.addEventListener('click', event => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('button,a,[data-action]');
   if (!target) return;
@@ -423,6 +512,11 @@ app.addEventListener('click', event => {
   if (target.dataset.style) { style = target.dataset.style as Style; save('manyou-style', style); render(); return; }
   if (target.dataset.spec) { spec = target.dataset.spec as '2021'|'2025'; save('manyou-spec', spec); render(); return; }
   const action = target.dataset.action;
+  if (dataBusy) return;
+  if (dataConfirmation && action !== 'confirm-data' && action !== 'cancel-data') return;
+  if (action === 'cancel-data') { dataConfirmation = null; pendingBackup = null; render(); return; }
+  if (action === 'clear-data') { dataConfirmation = 'clear'; pendingBackup = null; render(); return; }
+  if (action === 'export-data' || action === 'import-data' || action === 'confirm-data') { void manageData(action); return; }
   if (action === 'account') { accountOpen = true; render(); return; }
   if (action === 'close-account') { accountOpen = false; loginGeneration++; clearTimeout(loginTimer); qrImage = ''; render(); return; }
   if (action === 'youtube-import') { void navigator.clipboard.readText().then(text => importYouTube(JSON.parse(text))).catch(() => notify('无法导入 YouTube 推荐，请先在浏览器复制')); return; }
@@ -475,7 +569,7 @@ app.addEventListener('click', event => {
     model = trainNeural(snapshot.video, 1, feedback, model);
     setTimeout(() => { if (!surveyOpen && !settingsOpen && !isLoading) render(); }, 300);
   }
-  if (action === 'block-creator') { blockCreator(creatorPreferences, video); render(); notify(`已屏蔽 UP 主：${video.creator}`); return; }
+  if (action === 'block-creator') { blockCreator(creatorPreferences, video); if (feedback.hidden.includes(video.id)) render(); else feedbackFor(video, 'hide'); notify(`已屏蔽 UP 主并标记不感兴趣：${video.creator}`); return; }
   if (action === 'like' || action === 'hide') feedbackFor(video, action);
   if (action === 'save') { const ids = read<string[]>('manyou-saved-v3', []); const savedVideos = read<Video[]>('manyou-saved-videos-v1', []); const removing = ids.includes(video.id); save('manyou-saved-v3', removing ? ids.filter(x => x !== video.id) : [...ids,video.id]); save('manyou-saved-videos-v1', removing ? savedVideos.filter(v => v.id !== video.id) : [...savedVideos.filter(v => v.id !== video.id), video]); render(); }
 });

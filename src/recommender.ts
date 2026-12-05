@@ -27,6 +27,7 @@ export type Video = {
   interestMatch?: number;
   wideDeepScore?: number;
   creatorPenalty?: number;
+  tagPenalty?: number;
   category?: string;
   tags?: string[];
 };
@@ -182,7 +183,7 @@ export function diversifyWithWasm(items: Video[], feedback: Feedback, model: MLP
     const novelty = video.novelty;
     const freshness = video.freshness;
     const diversity = feedback.likedCreators[String(video.creatorId)] || !video.followed ? .76 : .24;
-    return { video, relevance, novelty, freshness, diversity, score: ranker(relevance, novelty, freshness, diversity, weights.novelty, weights.freshness, weights.diversity) + (video.interestMatch ?? 0) * .45 + ((video.wideDeepScore ?? .5) - .5) * 1.2 - (video.creatorPenalty ?? 0) };
+    return { video, relevance, novelty, freshness, diversity, score: ranker(relevance, novelty, freshness, diversity, weights.novelty, weights.freshness, weights.diversity) + (video.interestMatch ?? 0) * .45 + ((video.wideDeepScore ?? .5) - .5) * 1.2 - (video.creatorPenalty ?? 0) - (video.tagPenalty ?? 0) };
   });
   const result: Video[] = [];
   const selected: typeof scored = [];

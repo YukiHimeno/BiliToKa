@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { loadBehavior, recordBehavior, interestPosterior, interestPriority, matchedInterests, contentTerms, contentPreference } from '../src/behavior.ts';
+import { loadBehavior, recordBehavior, interestPosterior, interestPriority, matchedInterests, contentTerms, contentPreference, tagTerms, tagDislikePenalty } from '../src/behavior.ts';
 const store = new Map();
 globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
 const state = loadBehavior();
@@ -33,4 +33,11 @@ recordBehavior(learned, features, 'like');
 assert.ok(contentPreference(learned, content) > 0);
 recordBehavior(learned, features, 'dislike');
 assert.equal(contentPreference(learned, content), 0);
+const tagsOnly = { topics: {} };
+recordBehavior(tagsOnly, tagTerms([' 作画 ', '作画', '动画']), 'dislike');
+assert.equal(tagsOnly.topics['tag:作画'].dislikes, 1);
+assert.ok(tagDislikePenalty(tagsOnly, { tags: ['作画'] }) > 0);
+assert.equal(tagDislikePenalty(tagsOnly, { tags: ['游戏'] }), 0);
+recordBehavior(tagsOnly, tagTerms(['作画']), 'like');
+assert.equal(tagDislikePenalty(tagsOnly, { tags: ['作画'] }), 0);
 console.log('Impression, click, vote, interest matching and persistence checks passed.');

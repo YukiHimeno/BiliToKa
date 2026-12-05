@@ -21,7 +21,20 @@
 .guide-menu { position: absolute; left: 95px; top: 28px; font-size: 10px; box-shadow: 0 3px 10px #0002; }
 @media (max-width: 600px) { .guide-grid { grid-template-columns: 1fr; } }
 #load-more { min-height: 90px; margin-top: 24px; }
-.blacklist-menu { position: fixed; z-index: 100; max-width: min(360px, calc(100vw - 16px)); padding: 10px 14px; border: 1px solid var(--line); background: var(--surface-raised); color: var(--ink); box-shadow: 0 4px 18px #0003; font-size: 12px; overflow-wrap: anywhere; }
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px); }
+.topbar { height: calc(56px + var(--safe-top)); padding-top: var(--safe-top); }
+.topbar-inner { padding-left: max(24px, var(--safe-left)); padding-right: max(24px, var(--safe-right)); }
+.sidebar { top: calc(88px + var(--safe-top)); }
+.page-layout { padding-bottom: calc(70px + var(--safe-bottom)); padding-left: max(24px, var(--safe-left)); padding-right: max(24px, var(--safe-right)); }
+.overlay { padding: max(18px, var(--safe-top)) max(18px, var(--safe-right)) max(18px, var(--safe-bottom)) max(18px, var(--safe-left)); }
+.dialog { max-height: min(92dvh, 100%, 900px); }
+.toast { bottom: calc(22px + var(--safe-bottom)); }
+.blacklist-menu { position: fixed; z-index: 100; max-width: min(360px, calc(100vw - 16px - var(--safe-left) - var(--safe-right))); max-height: min(40dvh, 220px); overflow: auto; padding: 10px 14px; border: 1px solid var(--line); background: var(--surface-raised); color: var(--ink); box-shadow: 0 4px 18px #0003; font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .topbar-inner { padding-left: max(12px, var(--safe-left)); padding-right: max(12px, var(--safe-right)); }
+  .page-layout { padding: 22px max(14px, var(--safe-right)) calc(60px + var(--safe-bottom)) max(14px, var(--safe-left)); }
+  .overlay { padding: max(8px, var(--safe-top)) max(8px, var(--safe-right)) max(8px, var(--safe-bottom)) max(8px, var(--safe-left)); }
+}
 html[data-mode="two"] .blacklist-menu { border-radius: 12px; }
 .video-bottom > div { flex-wrap: wrap; justify-content: flex-end; }
 .blocked-creator { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 12px; overflow-wrap: anywhere; }

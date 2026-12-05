@@ -34,6 +34,7 @@ type DiscoveryService struct {
 	mu          sync.RWMutex
 	tinyfishKey string
 	account     *AccountService
+	window      *mygo.Window
 }
 
 // Search clients never use a cookie jar, even when an account is logged in.
@@ -375,6 +376,28 @@ func durationSeconds(value string) int {
 	return seconds
 }
 
+// SetSurface synchronizes the native window behind system bars with the page.
+func (service *DiscoveryService) SetSurface(color string, dark bool) error {
+	if !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(color) {
+		return errors.New("无效的主题颜色")
+	}
+	service.mu.RLock()
+	window := service.window
+	service.mu.RUnlock()
+	if window == nil {
+		return errors.New("窗口尚未准备好")
+	}
+	if err := window.SetBackgroundColor(color); err != nil {
+		return err
+	}
+	if dark {
+		mygo.SystemBars.SetStyle(mygo.BarStyleLight)
+	} else {
+		mygo.SystemBars.SetStyle(mygo.BarStyleDark)
+	}
+	return nil
+}
+
 // OpenVideo prefers the registered bilibili app and falls back to the web URL.
 func (service *DiscoveryService) OpenVideo(raw string) error {
 	return openVideo(raw, runtime.GOOS != "ios", mygo.Shell.OpenExternal)
@@ -404,10 +427,14 @@ func (service *DiscoveryService) OpenYouTube(id string) error {
 
 func main() {
 	account := &AccountService{}
-	mygo.Bind(&DiscoveryService{account: account})
+	discovery := &DiscoveryService{account: account}
+	mygo.Bind(discovery)
 	mygo.Bind(account)
 	mygo.App.WhenReady(func() {
-		mygo.NewWindow(mygo.WindowOptions{Title: "BiliToKa", Width: 1280, Height: 820, URL: "/"})
+		window := mygo.NewWindow(mygo.WindowOptions{Title: "BiliToKa", Width: 1280, Height: 820, URL: "/", BackgroundColor: "light-dark(#f8f9fc, #191d20)"})
+		discovery.mu.Lock()
+		discovery.window = window
+		discovery.mu.Unlock()
 	})
 	if err := mygo.App.Run(); err != nil {
 		panic(err)

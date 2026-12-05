@@ -23,6 +23,19 @@ var tagCache = struct {
 	blockedUntil time.Time
 }{items: make(map[string]cachedTags)}
 
+// VideoTags fetches the selected video's public tags without an account cookie.
+func (service *DiscoveryService) VideoTags(bvid string) []string {
+	if !metadataBVID.MatchString(bvid) {
+		return []string{}
+	}
+	item := map[string]any{"bvid": bvid}
+	enrichVideoTags(newPublicClient(2*time.Second), []map[string]any{item})
+	if tags, ok := item["tags"].([]string); ok {
+		return tags
+	}
+	return []string{}
+}
+
 // enrichVideoTags adds only tags returned by the anonymous public API. It has a
 // per-call request budget; failures leave the original candidate usable.
 func enrichVideoTags(client *http.Client, items []map[string]any) {

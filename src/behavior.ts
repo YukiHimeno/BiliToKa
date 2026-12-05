@@ -42,6 +42,10 @@ export function interestPriority(state: BehaviorState, term: string): number {
   const observations = stat.impressions + 2 * (stat.likes + stat.dislikes);
   return interestPosterior(state, term) + .12 / Math.sqrt(1 + observations);
 }
+export function tagTerms(tags: string[]): string[] {
+  return [...new Set(tags.map(tag => tag.trim().toLocaleLowerCase()).filter(Boolean).slice(0, 30).map(tag => `tag:${tag}`))];
+}
+
 // Namespaces keep learned content features distinct from user-selected interests.
 export function contentTerms(video: Video): string[] {
   const title = video.title.toLocaleLowerCase();
@@ -52,9 +56,18 @@ export function contentTerms(video: Video): string[] {
   const clean = (value: string) => value.trim().toLocaleLowerCase();
   return [...new Set([
     ...words.filter(word => Array.from(word).length >= 2).slice(0, 30).map(word => `title:${clean(word)}`),
-    ...(video.tags ?? []).map(clean).filter(Boolean).slice(0, 30).map(tag => `tag:${tag}`),
+    ...tagTerms(video.tags ?? []),
     ...(video.category?.trim() ? [`category:${clean(video.category)}`] : []),
   ])];
+}
+
+// Explicit dislikes of original Bilibili tags lower future candidates carrying them.
+export function tagDislikePenalty(state: BehaviorState, video: Video): number {
+  const penalties = tagTerms(video.tags ?? []).map(term => {
+    const stat = state.topics[term];
+    return stat ? Math.max(0, stat.dislikes - stat.likes) / (2 + stat.dislikes + stat.likes) : 0;
+  });
+  return penalties.length ? .45 * Math.max(...penalties) : 0;
 }
 
 // Return a bounded adjustment; unseen features have no effect on ranking.

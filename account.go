@@ -110,6 +110,7 @@ func (account *AccountService) Logout() {
 	account.mu.Lock()
 	defer account.mu.Unlock()
 	account.client, account.qrKey, account.userID, account.userName = nil, "", 0, ""
+	account.lastSearch = time.Time{}
 }
 
 // fallbackSearch permits at most one account search per five minutes, only

@@ -96,16 +96,24 @@ export interface WideDeepVideo {
 export const DiscoveryService = {
   /** Discover uses isolated, anonymous search and bounded random exploration. */
   discover: bind<[string[], number], DiscoveryResponse>("DiscoveryService.Discover", (terms: string[], page: number) => [terms, page]),
-  /** OpenVideo only accepts canonical bilibili video URLs. */
+  /** ExportData opens the system picker on phones and a save dialog on desktop. */
+  exportData: bind<[string], boolean>("DiscoveryService.ExportData", (data: string) => [data]),
+  /** ImportData reads only a file explicitly chosen with the native picker. */
+  importData: bind<[], string>("DiscoveryService.ImportData", () => []),
+  /** OpenVideo prefers the registered bilibili app and falls back to the web URL. */
   openVideo: bind<[string], void>("DiscoveryService.OpenVideo", (raw: string) => [raw]),
   openYouTube: bind<[string], void>("DiscoveryService.OpenYouTube", (id: string) => [id]),
   setSearchKey: bind<[string], void>("DiscoveryService.SetSearchKey", (key: string) => [key]),
+  /** SetSurface synchronizes the native window behind system bars with the page. */
+  setSurface: bind<[string, boolean], void>("DiscoveryService.SetSurface", (color: string, dark: boolean) => [color, dark]),
   /**
    * SuggestHotKeywords searches for recent topics related to the supplied interests.
    * It returns suggestions for the caller to present and add; it does not mutate
    * the user's interests. Search rank is not a measurement of popularity.
    */
   suggestHotKeywords: bind<[string[]], HotKeywordResponse>("DiscoveryService.SuggestHotKeywords", (terms: string[]) => [terms]),
+  /** VideoTags fetches the selected video's public tags without an account cookie. */
+  videoTags: bind<[string], string[]>("DiscoveryService.VideoTags", (bvid: string) => [bvid]),
 } as const;
 
 /**

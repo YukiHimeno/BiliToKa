@@ -22,4 +22,6 @@ const wasm = await WebAssembly.instantiate(binary);
 const ranked = diversifyWithWasm(result.videos, feedback, after, wasm.instance.exports.score, { novelty: .14, freshness: .12, diversity: .2 });
 assert.equal(ranked.length, 3);
 assert.equal(new Set(ranked.map(v => v.id)).size, 3);
+const equivalent = [{ ...video, id: 'a', tagPenalty: .2 }, { ...video, id: 'b', tagPenalty: 0 }];
+assert.deepEqual(diversifyWithWasm(equivalent, feedback, after, wasm.instance.exports.score, { novelty: 0, freshness: 0, diversity: 0 }).map(v => v.id), ['b', 'a'], 'tag penalty must lower candidate rank');
 console.log('Candidate normalization, neural update and WASM reranking passed.');
