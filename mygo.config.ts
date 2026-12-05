@@ -9,5 +9,6 @@ export default defineConfig({
   devCommand: 'npm run dev:web',
   buildCommand: 'npm run build:web',
   frontendDist: 'dist',
+  ...(process.env.BILITOKA_ANDROID_KEYSTORE ? { android: { keystore: process.env.BILITOKA_ANDROID_KEYSTORE, keyAlias: 'bilitoka' } } : {}),
   macos: { minimumSystemVersion: '12.0' },
 });
