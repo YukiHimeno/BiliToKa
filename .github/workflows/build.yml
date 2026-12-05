@@ -1,4 +1,4 @@
-name: Build desktop apps
+name: Build apps
 
 on:
   push:
@@ -32,6 +32,14 @@ jobs:
             runner: macos-15
             platform: darwin/arm64
             artifact: darwin-arm64
+          - name: Android
+            runner: ubuntu-24.04
+            platform: android
+            artifact: android
+          - name: iOS simulator
+            runner: macos-15
+            platform: ios/simulator
+            artifact: ios-simulator
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -42,10 +50,24 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        if: matrix.platform == 'android'
+        with:
+          packages: platform-tools platforms;android-36 ndk;27.1.12297006 cmake;3.22.1
       - name: Install dependencies
         run: npm ci
       - name: Build app
         run: npm run build -- -platform ${{ matrix.platform }} -o build
+      - name: Preserve iOS simulator bundle
+        if: matrix.platform == 'ios/simulator'
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent build/ios-simulator/BiliToKa.app build/ios-simulator/BiliToKa-iOS-simulator.zip
+          rm -rf build/ios-simulator/BiliToKa.app
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -54,9 +76,73 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  ios-device:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    name: iOS device (when signing is configured)
+    runs-on: macos-15
+    env:
+      IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+    steps:
+      - id: signing
+        shell: bash
+        run: |
+          if [[ -n "$IOS_CERTIFICATE_P12_BASE64" && -n "$IOS_CERTIFICATE_PASSWORD" && -n "$IOS_PROVISIONING_PROFILE_BASE64" ]]; then
+            printf 'enabled=true\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'enabled=false\n' >> "$GITHUB_OUTPUT"
+            echo 'iOS device build skipped: signing credentials are not configured.'
+          fi
+      - uses: actions/checkout@v4
+        if: steps.signing.outputs.enabled == 'true'
+      - uses: actions/setup-go@v5
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install signing credentials
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/ios-signing.keychain-db"
+          password="$(openssl rand -hex 32)"
+          printf '%s' "$IOS_CERTIFICATE_P12_BASE64" | base64 -D > "$RUNNER_TEMP/certificate.p12"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$HOME/Library/MobileDevice/Provisioning Profiles/bilitoka.mobileprovision"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          rm "$RUNNER_TEMP/certificate.p12"
+      - name: Build signed iOS app
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          npm ci
+          npm run build -- -platform ios -o build
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          name: BiliToKa-ios-arm64
+          path: build/ios-arm64/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove signing credentials
+        if: always() && steps.signing.outputs.enabled == 'true'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/ios-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/certificate.p12" "$HOME/Library/MobileDevice/Provisioning Profiles/bilitoka.mobileprovision"
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, ios-device]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

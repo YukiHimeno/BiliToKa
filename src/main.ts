@@ -208,7 +208,7 @@ function shell(): string {
 function blacklistTutorial(): string {
   return `<section class="first-guide" aria-label="快速上手"><h3>快速上手 BiliToKa</h3><p>先填写兴趣，保存后开始发现视频。以下示意会循环播放；也可以直接阅读每一步。</p><div class="guide-grid">
     <div class="guide-step"><div class="guide-demo" aria-hidden="true"><span class="guide-chip">动画</span><span class="guide-chip guide-chip-active">音乐 ✓</span><span class="guide-chip">科技</span></div><strong>1 · 选择兴趣</strong><p>选择细分方向，两个文本框各填写至少五个非空行。</p></div>
-    <div class="guide-step"><div class="guide-demo" aria-hidden="true"><span class="guide-cover">▶</span><span class="guide-feedback">♡　踩 / 不感兴趣</span></div><strong>2 · 浏览和反馈</strong><p>点击封面打开视频；喜欢或踩会调整本机推荐，继续滚动加载更多。</p></div>
+    <div class="guide-step"><div class="guide-demo" aria-hidden="true"><span class="guide-cover">▶</span><span class="guide-feedback">♡　踩 / 不感兴趣</span></div><strong>2 · 浏览和反馈</strong><p>点击封面优先用客户端打开视频；喜欢或踩会调整本机推荐，继续滚动加载更多。</p></div>
     <div class="guide-step"><div class="guide-demo guide-select-demo" aria-hidden="true"><span>视频标题里的<span class="guide-selection">屏蔽词</span></span><span class="guide-pointer">↖</span><span class="guide-menu">加入黑名单</span></div><strong>3 · 拖选并屏蔽</strong><p>在标题或 UP 主名称中拖选文字，右键选择“加入黑名单”；也可直接屏蔽 UP 主。</p></div>
     <div class="guide-step"><div class="guide-demo" aria-hidden="true"><span class="guide-chip">登录</span><span class="guide-chip guide-settings-icon">⚙</span></div><strong>4 · 账号与外观</strong><p>顶部“登录”管理账号和已屏蔽 UP 主；齿轮调整主题和选词黑名单。</p></div>
   </div></section>`;

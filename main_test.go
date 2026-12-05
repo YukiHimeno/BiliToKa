@@ -1,12 +1,49 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestOpenVideoPrefersAppAndFallsBack(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		appError bool
+		want     int
+	}{{"app available", false, 1}, {"app unavailable", true, 2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var opened []string
+			err := openVideo("https://www.bilibili.com/video/BV1234567890/?p=2", true, func(url string) error {
+				opened = append(opened, url)
+				if len(opened) == 1 && tc.appError {
+					return errors.New("no handler")
+				}
+				return nil
+			})
+			if err != nil || len(opened) != tc.want || opened[0] != "bilibili://video/BV1234567890" {
+				t.Fatalf("opened=%v err=%v", opened, err)
+			}
+			if tc.want == 2 && opened[1] != "https://www.bilibili.com/video/BV1234567890" {
+				t.Fatalf("unexpected fallback: %v", opened)
+			}
+		})
+	}
+	var iosURL string
+	if err := openVideo("https://www.bilibili.com/video/BV1234567890", false, func(url string) error { iosURL = url; return nil }); err != nil || iosURL != "https://www.bilibili.com/video/BV1234567890" {
+		t.Fatalf("iOS universal link = %q, err = %v", iosURL, err)
+	}
+	called := false
+	if err := openVideo("https://example.com/video/BV1234567890", true, func(string) error { called = true; return nil }); err == nil || called {
+		t.Fatal("invalid URL opened")
+	}
+	if err := openVideo("https://www.bilibili.com/video/BV1234567890", true, func(string) error { return errors.New("failed") }); err == nil {
+		t.Fatal("fallback failure was not reported")
+	}
+}
 
 func TestNormalizeSearchItem(t *testing.T) {
 	item := map[string]any{"aid": float64(123), "bvid": "BV1234567890", "title": `<em class="keyword">音乐</em> &amp; 分享`, "pic": "//i0.hdslb.com/image/a.jpg", "duration": "12:34", "author": "创作者", "mid": float64(12), "play": float64(100), "video_review": float64(3)}

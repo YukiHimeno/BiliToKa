@@ -4,7 +4,7 @@ export default defineConfig({
   name: 'BiliToKa',
   slug: 'bilitoka',
   identifier: 'com.yukihimeno.manyou',
-  version: '1.0.0',
+  version: '1.1.0',
   devUrl: 'http://localhost:5173',
   devCommand: 'npm run dev:web',
   buildCommand: 'npm run build:web',

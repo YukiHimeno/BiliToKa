@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -374,12 +375,24 @@ func durationSeconds(value string) int {
 	return seconds
 }
 
-// OpenVideo only accepts canonical bilibili video URLs.
+// OpenVideo prefers the registered bilibili app and falls back to the web URL.
 func (service *DiscoveryService) OpenVideo(raw string) error {
-	if extractBVID(raw) == "" {
+	return openVideo(raw, runtime.GOOS != "ios", mygo.Shell.OpenExternal)
+}
+
+func openVideo(raw string, useAppScheme bool, open func(string) error) error {
+	bvid := extractBVID(raw)
+	if bvid == "" {
 		return errors.New("无效的视频地址")
 	}
-	return mygo.Shell.OpenExternal(raw)
+	if useAppScheme {
+		if err := open("bilibili://video/" + bvid); err == nil {
+			return nil
+		}
+	}
+	// On iOS MyGo does not report whether a custom scheme opened. An HTTPS
+	// universal link lets the OS open the app or fall back to the browser.
+	return open("https://www.bilibili.com/video/" + bvid)
 }
 
 func (service *DiscoveryService) OpenYouTube(id string) error {
